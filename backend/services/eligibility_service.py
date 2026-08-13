@@ -5,6 +5,11 @@ import re
 from backend.services.profile_service import get_profile
 from database.models import get_submission
 
+_FIELD_BOUNDARY = (
+    r"(?:company|role|branches?|departments?|degree|qualification|batch|year|percentage|cgpa|gpa|"
+    r"backlogs?|deadline|registration\s*link|eligibility|criteria|ctc|salary|skills?|location)"
+)
+
 
 def check_eligibility(submission_id: int, profile_id: str) -> dict:
     submission = get_submission(submission_id)
@@ -28,7 +33,11 @@ def check_eligibility(submission_id: int, profile_id: str) -> dict:
             eligible = False
             reasons.append(f"Batch mismatch: requires {required_batch}, you are {grad_year}")
 
-    branches_match = re.search(r"(?:branches?|departments?)\s*[:=]?\s*([^\n]+)", text, re.IGNORECASE)
+    branches_match = re.search(
+        rf"(?:branches?|departments?)\s*[:=]?\s*([^:=]+?)(?=\s+{_FIELD_BOUNDARY}\b|$)",
+        text,
+        re.IGNORECASE,
+    )
     if branches_match:
         required_branches = [b.strip().upper() for b in branches_match.group(1).split(",")]
         user_branch = (profile.get("branch") or "").upper()
@@ -36,13 +45,17 @@ def check_eligibility(submission_id: int, profile_id: str) -> dict:
             eligible = False
             reasons.append(f"Branch mismatch: requires {', '.join(required_branches)}, you are {user_branch}")
 
-    degree_match = re.search(r"(?:degree|qualification)\s*[:=]?\s*([^\n]+)", text, re.IGNORECASE)
+    degree_match = re.search(
+        rf"(?:degree|qualification)\s*[:=]?\s*([^:=]+?)(?=\s+{_FIELD_BOUNDARY}\b|$)",
+        text,
+        re.IGNORECASE,
+    )
     if degree_match:
-        required_degree = degree_match.group(1).strip().upper()
+        required_degrees = [d.strip().upper() for d in degree_match.group(1).split(",")]
         user_degree = (profile.get("degree") or "").upper()
-        if user_degree and required_degree and required_degree not in user_degree:
+        if user_degree and required_degrees and user_degree not in required_degrees:
             eligible = False
-            reasons.append(f"Degree mismatch: requires {required_degree}, you have {user_degree}")
+            reasons.append(f"Degree mismatch: requires {', '.join(required_degrees)}, you have {user_degree}")
 
     pct_match = re.search(r"(?:percentage|cgpa|gpa)\s*[>=]+\s*(\d+(?:\.\d+)?)", text, re.IGNORECASE)
     if pct_match:
