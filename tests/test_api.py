@@ -107,3 +107,138 @@ def test_auth_logout(client):
     response = client.post("/api/auth/logout")
     assert response.status_code == 200
     assert response.get_json()["success"] is True
+
+
+def test_autofill_start(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    def fake_start_autofill(url, profile_id):
+        return {
+            "started": True,
+            "url": url,
+            "filled": ["name", "email"],
+            "missing": ["cgpa"],
+            "total_fields": 3,
+        }
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post(
+        "/api/autofill/start",
+        json={"url": "https://example.com/form", "profile_id": "507f1f77bcf86cd799439011"},
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["started"] is True
+    assert data["url"] == "https://example.com/form"
+    assert data["filled"] == ["name", "email"]
+    assert data["missing"] == ["cgpa"]
+    assert data["total_fields"] == 3
+
+
+def test_autofill_start_missing_params(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    called = False
+
+    def fake_start_autofill(url, profile_id):
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post("/api/autofill/start", json={"url": "https://example.com/form"})
+    assert response.status_code == 400
+    assert "required" in response.get_json()["error"]
+    assert called is False
+
+
+def test_autofill_start_no_data(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    called = False
+
+    def fake_start_autofill(url, profile_id):
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post("/api/autofill/start", content_type="application/json")
+    assert response.status_code == 400
+    assert called is False
+
+
+def test_autofill_start_profile_not_found(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    def fake_start_autofill(url, profile_id):
+        return {"error": "Profile not found", "started": False}
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post(
+        "/api/autofill/start",
+        json={"url": "https://example.com/form", "profile_id": "507f1f77bcf86cd799439011"},
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Profile not found"
+
+
+def test_autofill_start_service_error(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    def fake_start_autofill(url, profile_id):
+        raise RuntimeError("browser crashed")
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post(
+        "/api/autofill/start",
+        json={"url": "https://example.com/form", "profile_id": "507f1f77bcf86cd799439011"},
+    )
+    assert response.status_code == 500
+
+
+def test_autofill_status(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    def fake_get_form_state():
+        return {"url": "https://example.com/form", "filled": ["name"], "missing": ["cgpa"], "total_fields": 2}
+
+    monkeypatch.setattr(api_module, "get_form_state", fake_get_form_state)
+
+    response = client.get("/api/autofill/status")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["url"] == "https://example.com/form"
+    assert data["filled"] == ["name"]
+    assert data["missing"] == ["cgpa"]
+    assert data["total_fields"] == 2
+
+
+def test_autofill_status_service_error(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    def fake_get_form_state():
+        raise RuntimeError("browser not running")
+
+    monkeypatch.setattr(api_module, "get_form_state", fake_get_form_state)
+
+    response = client.get("/api/autofill/status")
+    assert response.status_code == 500
+
+
+def test_autofill_close(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    def fake_close_browser():
+        return {"closed": True}
+
+    monkeypatch.setattr(api_module, "close_browser", fake_close_browser)
+
+    response = client.post("/api/autofill/close")
+    assert response.status_code == 200
+    assert response.get_json() == {"closed": True}
