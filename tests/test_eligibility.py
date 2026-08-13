@@ -72,6 +72,38 @@ def test_degree_mismatch():
     assert any("Degree mismatch" in r for r in result["reasons"])
 
 
+def test_eligible_with_normalized_multiline_text():
+    from backend.services.eligibility_service import check_eligibility
+
+    text = (
+        "Company: TechCorp Role: Software Engineer Branches: CSE, ISE "
+        "Degree: B.E., B.Tech CGPA cutoff: 7.0 Backlogs: None "
+        "Registration link: https://forms.techcorp.com/apply Deadline: 2026-08-20"
+    )
+    submission_id = _make_submission(text)
+    profile_id = _make_profile({"branch": "CSE", "degree": "B.E."})
+
+    result = check_eligibility(submission_id, profile_id)
+    assert result["checked"] is True
+    assert result["eligible"] is True, result["reasons"]
+    assert result["reasons"] == ["All criteria met"]
+
+
+def test_degree_mismatch_reason_is_clean_on_normalized_text():
+    from backend.services.eligibility_service import check_eligibility
+
+    text = "Role: SDE Degree: M.Tech CGPA cutoff: 9.0 Deadline: 2026-09-01"
+    submission_id = _make_submission(text)
+    profile_id = _make_profile({"degree": "B.E."})
+
+    result = check_eligibility(submission_id, profile_id)
+    assert result["eligible"] is False
+    reason = next(r for r in result["reasons"] if "Degree mismatch" in r)
+    assert "CGPA" not in reason
+    assert "Deadline" not in reason
+    assert reason.endswith("you have B.E.")
+
+
 def test_cgpa_below_minimum():
     from backend.services.eligibility_service import check_eligibility
 
