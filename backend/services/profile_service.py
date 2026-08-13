@@ -15,11 +15,20 @@ ALLOWED_PROFILE_FIELDS = frozenset(
         "name",
         "email",
         "phone",
+        "college",
+        "usn",
         "degree",
         "branch",
         "batch",
         "percentage",
+        "graduation_year",
+        "tenth_marks",
+        "puc_marks",
+        "overall_cgpa",
+        "active_backlogs",
         "backlog_rule",
+        "skills",
+        "interests",
     }
 )
 
