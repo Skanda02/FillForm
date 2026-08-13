@@ -25,12 +25,28 @@ FIELD_SELECTORS: dict[str, list[str]] = {
     "name": ["input[name='name']", "input[id*='name']", "input[placeholder*='Name']"],
     "email": ["input[type='email']", "input[name='email']", "input[id*='email']"],
     "phone": ["input[type='tel']", "input[name='phone']", "input[id*='phone']", "input[name='mobile']"],
-    "college": ["input[name='college']", "input[id*='college']", "input[placeholder*='College']", "input[name='institution']"],
+    "college": [
+        "input[name='college']",
+        "input[id*='college']",
+        "input[placeholder*='College']",
+        "input[name='institution']",
+    ],
     "usn": ["input[name='usn']", "input[id*='usn']", "input[placeholder*='USN']"],
     "branch": ["input[name='branch']", "input[id*='branch']", "select[name='branch']", "select[id*='branch']"],
     "degree": ["input[name='degree']", "input[id*='degree']", "select[name='degree']", "select[id*='degree']"],
-    "cgpa": ["input[name='cgpa']", "input[id*='cgpa']", "input[name='gpa']", "input[placeholder*='CGPA']", "input[placeholder*='GPA']"],
-    "skills": ["textarea[name='skills']", "input[name='skills']", "textarea[id*='skills']", "input[placeholder*='Skills']"],
+    "cgpa": [
+        "input[name='cgpa']",
+        "input[id*='cgpa']",
+        "input[name='gpa']",
+        "input[placeholder*='CGPA']",
+        "input[placeholder*='GPA']",
+    ],
+    "skills": [
+        "textarea[name='skills']",
+        "input[name='skills']",
+        "textarea[id*='skills']",
+        "input[placeholder*='Skills']",
+    ],
 }
 
 PROFILE_FIELD_MAP: dict[str, str | None] = {
