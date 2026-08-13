@@ -73,6 +73,46 @@ def test_create_profile_no_data(client):
     assert response.status_code == 400
 
 
+def test_create_profile_with_extended_fields(client, sample_profile_data):
+    data = {
+        **sample_profile_data,
+        "tenth_marks": "95%",
+        "puc_marks": "92%",
+        "interests": ["web development", "AI/ML"],
+    }
+    response = client.post("/api/profiles", json=data)
+    assert response.status_code == 201
+    profile = response.get_json()
+    assert profile["college"] == "ABC College"
+    assert profile["usn"] == "1AB20CS001"
+    assert profile["graduation_year"] == 2026
+    assert profile["tenth_marks"] == "95%"
+    assert profile["puc_marks"] == "92%"
+    assert profile["overall_cgpa"] == 8.5
+    assert profile["active_backlogs"] == 0
+    assert profile["skills"] == ["Python", "JavaScript"]
+    assert profile["interests"] == ["web development", "AI/ML"]
+
+
+def test_auth_profile_stores_extended_fields(client, sample_profile_data):
+    with client.session_transaction() as sess:
+        sess["user_id"] = "507f1f77bcf86cd799439011"
+    data = {
+        **sample_profile_data,
+        "tenth_marks": "95%",
+        "interests": ["AI/ML"],
+    }
+    response = client.post("/api/auth/profile", json=data)
+    assert response.status_code == 201
+    profile = response.get_json()
+    assert profile["college"] == "ABC College"
+    assert profile["usn"] == "1AB20CS001"
+    assert profile["graduation_year"] == 2026
+    assert profile["overall_cgpa"] == 8.5
+    assert profile["skills"] == ["Python", "JavaScript"]
+    assert profile["interests"] == ["AI/ML"]
+
+
 def test_analyze_no_data(client):
     response = client.post("/api/analyze")
     assert response.status_code == 400
