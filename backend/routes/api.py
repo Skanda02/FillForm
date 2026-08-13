@@ -20,6 +20,7 @@ from backend.services.auth_service import (
     handle_login_callback,
     logout_user,
 )
+from backend.services.autofill_service import close_browser, get_form_state, start_autofill
 from backend.services.calendar_service import create_event, get_auth_url, handle_callback, is_connected
 from backend.services.eligibility_service import check_eligibility
 from backend.services.groq_service import GroqExtractionError, analyze_with_groq
@@ -331,3 +332,44 @@ def api_auth_create_profile() -> tuple[object, int]:
         return jsonify({"error": "Failed to create profile"}), 500
 
     return jsonify(profile), 201
+
+
+@api_bp.post("/api/autofill/start")
+def api_autofill_start() -> tuple[object, int]:
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "No data provided"}), 400
+
+    url = data.get("url")
+    profile_id = data.get("profile_id")
+
+    if not url or not profile_id:
+        return jsonify({"error": "url and profile_id required"}), 400
+
+    try:
+        result = start_autofill(url, profile_id)
+    except Exception as error:
+        log.exception("Auto-fill start failed: %s", error)
+        return jsonify({"error": "Auto-fill service error"}), 500
+
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+@api_bp.get("/api/autofill/status")
+def api_autofill_status() -> tuple[object, int]:
+    try:
+        return jsonify(get_form_state()), 200
+    except Exception as error:
+        log.exception("Auto-fill status failed: %s", error)
+        return jsonify({"error": "Auto-fill service error"}), 500
+
+
+@api_bp.post("/api/autofill/close")
+def api_autofill_close() -> tuple[object, int]:
+    try:
+        return jsonify(close_browser()), 200
+    except Exception as error:
+        log.exception("Auto-fill close failed: %s", error)
+        return jsonify({"error": "Auto-fill service error"}), 500
