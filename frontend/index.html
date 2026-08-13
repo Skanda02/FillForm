@@ -279,6 +279,14 @@
           <div id="r-summary"></div>
         </div>
       </div>
+
+      <!-- Eligibility & Auto-fill -->
+      <div id="eligibility-section" style="display: none; margin-top: 16px; padding: 14px; border-radius: 14px;">
+        <h3 id="eligibility-title" style="margin: 0 0 8px;"></h3>
+        <div id="eligibility-details"></div>
+        <button id="autofill-btn" style="display: none; margin-top: 12px; background: #059669; color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;">Auto-fill Form</button>
+        <button id="create-event-btn" style="display: none; margin-top: 12px; margin-left: 8px; background: #4285f4; color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;">Add to Google Calendar</button>
+      </div>
     </main>
   </div>
 
@@ -294,6 +302,11 @@
 
     let currentUser = null;
     let deadlineTimerId = null;
+    let currentSubmissionId = null;
+    let currentRegistrationLink = null;
+    let currentDeadline = null;
+    let currentCompany = null;
+    let currentRole = null;
 
     // ── Toast ──
     function showToast(message, type = 'success') {
@@ -445,6 +458,8 @@
       btnLabel.innerHTML = '<span class="spinner"></span> Analyzing...';
       document.getElementById('results').classList.remove('visible');
       document.getElementById('error-box').style.display = 'none';
+      eligibilitySection.style.display = 'none';
+      currentSubmissionId = null;
 
       try {
         const response = await fetch(`${API}/api/analyze`, { method: 'POST', body: formData });
@@ -454,6 +469,10 @@
         }
         const data = await response.json();
         renderResults(data.extracted);
+        currentSubmissionId = data.submission_id ?? null;
+        if (currentUser?.profile?.id && currentSubmissionId) {
+          await checkEligibility(currentSubmissionId, currentUser.profile.id);
+        }
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Failed to fetch data.';
         document.getElementById('error-box').textContent = msg;
@@ -467,6 +486,10 @@
     // ── Render ──
     function renderResults(ex) {
       document.getElementById('results').classList.add('visible');
+      currentCompany = ex?.company || null;
+      currentRole = ex?.role || null;
+      currentRegistrationLink = ex?.registration_link || null;
+      currentDeadline = ex?.deadline || null;
       document.getElementById('r-company').textContent = ex?.company || '—';
       document.getElementById('r-role').textContent = ex?.role || '—';
       document.getElementById('r-ctc').textContent = ex?.ctc || '—';
@@ -668,6 +691,124 @@
       addSection('Benefits', details.benefits);
       el.appendChild(wrapper);
     }
+
+    // ── Eligibility & Auto-fill ──
+    const eligibilitySection = document.getElementById('eligibility-section');
+    const eligibilityTitle = document.getElementById('eligibility-title');
+    const eligibilityDetails = document.getElementById('eligibility-details');
+    const autofillBtn = document.getElementById('autofill-btn');
+    const createEventBtn = document.getElementById('create-event-btn');
+
+    async function checkEligibility(submissionId, profileId) {
+      try {
+        const response = await fetch(`${API}/api/check-eligibility`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ submission_id: submissionId, profile_id: profileId }),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          renderEligibility(result);
+          return result;
+        }
+      } catch (e) {
+        console.error('Eligibility check failed:', e);
+      }
+      return null;
+    }
+
+    function renderEligibility(result) {
+      eligibilitySection.style.display = 'block';
+
+      if (result.eligible) {
+        eligibilitySection.style.background = '#f0fdf4';
+        eligibilitySection.style.border = '1px solid #86efac';
+        eligibilityTitle.textContent = 'You are eligible!';
+        eligibilityTitle.style.color = '#166534';
+      } else {
+        eligibilitySection.style.background = '#fef2f2';
+        eligibilitySection.style.border = '1px solid #fecaca';
+        eligibilityTitle.textContent = 'You are not eligible';
+        eligibilityTitle.style.color = '#991b1b';
+      }
+
+      const reasons = result.reasons || [];
+      eligibilityDetails.innerHTML = reasons.map(r => `<p style="margin: 4px 0; color: #334155;">${r}</p>`).join('');
+
+      autofillBtn.style.display = result.eligible && currentRegistrationLink ? 'inline-block' : 'none';
+      createEventBtn.style.display = result.eligible ? 'inline-block' : 'none';
+    }
+
+    autofillBtn.addEventListener('click', async () => {
+      const profileId = currentUser?.profile?.id;
+      if (!currentRegistrationLink || !profileId) {
+        showToast('Please save your profile first', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/autofill/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: currentRegistrationLink, profile_id: profileId }),
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          if (result.missing && result.missing.length > 0) {
+            showToast(`Form filled! Missing fields: ${result.missing.join(', ')}. Please fill them manually.`);
+          } else {
+            showToast('Form filled successfully! Please review and submit manually.');
+          }
+        } else {
+          const body = await response.json().catch(() => ({}));
+          showToast(body.error || 'Failed to start auto-fill', 'error');
+        }
+      } catch (e) {
+        showToast('Failed to start auto-fill', 'error');
+      }
+    });
+
+    createEventBtn.addEventListener('click', async () => {
+      const profileId = currentUser?.profile?.id;
+      if (!profileId) {
+        showToast('Please save your profile first', 'error');
+        return;
+      }
+
+      if (!currentDeadline) {
+        showToast('No deadline found for this posting', 'error');
+        return;
+      }
+
+      const deadlineDate = new Date(currentDeadline);
+      if (Number.isNaN(deadlineDate.getTime())) {
+        showToast('Invalid deadline', 'error');
+        return;
+      }
+
+      const eventData = {
+        summary: `${currentCompany || 'FillForm'} — ${currentRole || 'Application deadline'}`,
+        description: `Apply at: ${currentRegistrationLink || 'N/A'}\nEligibility: ${eligibilityDetails.textContent}`,
+        start_datetime: deadlineDate.toISOString(),
+        end_datetime: new Date(deadlineDate.getTime() + 60 * 60 * 1000).toISOString(),
+      };
+
+      try {
+        const response = await fetch(`${API}/api/calendar/create-event`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile_id: profileId, event_data: eventData }),
+        });
+        if (response.ok) {
+          showToast('Event added to Google Calendar');
+        } else {
+          showToast('Failed to add event. Please connect your Google Calendar first.', 'error');
+        }
+      } catch (e) {
+        showToast('Failed to create calendar event', 'error');
+      }
+    });
 
     // ── Init ──
     checkAuth();
