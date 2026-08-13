@@ -183,6 +183,42 @@
           <label for="pf-backlogs">Backlogs</label>
           <input id="pf-backlogs" type="text" placeholder="None" />
         </div>
+        <div class="form-group">
+          <label for="pf-college">College</label>
+          <input id="pf-college" type="text" placeholder="ABC Engineering College" />
+        </div>
+        <div class="form-group">
+          <label for="pf-usn">USN</label>
+          <input id="pf-usn" type="text" placeholder="1AB20CS001" />
+        </div>
+        <div class="form-group">
+          <label for="pf-graduation-year">Graduation Year</label>
+          <input id="pf-graduation-year" type="number" placeholder="2026" />
+        </div>
+        <div class="form-group">
+          <label for="pf-tenth">10th Marks</label>
+          <input id="pf-tenth" type="text" placeholder="95%" />
+        </div>
+        <div class="form-group">
+          <label for="pf-puc">PUC Marks</label>
+          <input id="pf-puc" type="text" placeholder="92%" />
+        </div>
+        <div class="form-group">
+          <label for="pf-cgpa">Overall CGPA</label>
+          <input id="pf-cgpa" type="number" step="0.01" placeholder="8.75" />
+        </div>
+        <div class="form-group">
+          <label for="pf-active-backlogs">Active Backlogs</label>
+          <input id="pf-active-backlogs" type="number" placeholder="0" />
+        </div>
+        <div class="form-group full">
+          <label for="pf-skills">Skills (comma-separated)</label>
+          <input id="pf-skills" type="text" placeholder="Python, JavaScript, React" />
+        </div>
+        <div class="form-group full">
+          <label for="pf-interests">Interests (comma-separated)</label>
+          <input id="pf-interests" type="text" placeholder="web development, AI/ML" />
+        </div>
       </div>
       <button class="form-submit" id="profile-submit">Save Profile</button>
     </div>
@@ -388,6 +424,15 @@
         batch: document.getElementById('pf-batch').value,
         percentage: document.getElementById('pf-percentage').value,
         backlog_rule: document.getElementById('pf-backlogs').value,
+        college: document.getElementById('pf-college').value,
+        usn: document.getElementById('pf-usn').value,
+        graduation_year: parseInt(document.getElementById('pf-graduation-year').value) || null,
+        tenth_marks: document.getElementById('pf-tenth').value,
+        puc_marks: document.getElementById('pf-puc').value,
+        overall_cgpa: parseFloat(document.getElementById('pf-cgpa').value) || null,
+        active_backlogs: parseInt(document.getElementById('pf-active-backlogs').value) || 0,
+        skills: document.getElementById('pf-skills').value.split(',').map(s => s.trim()).filter(Boolean),
+        interests: document.getElementById('pf-interests').value.split(',').map(s => s.trim()).filter(Boolean),
       };
       const res = await fetch(`${API}/api/auth/profile`, {
         method: 'POST',
