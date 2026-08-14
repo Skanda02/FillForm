@@ -334,8 +334,7 @@ def api_auth_create_profile() -> tuple[object, int]:
     return jsonify(profile), 201
 
 
-@api_bp.post("/api/autofill/start")
-def api_autofill_start() -> tuple[object, int]:
+def _run_autofill_start() -> tuple[object, int]:
     data = request.get_json()
     if not data:
         return jsonify({"error": "No data provided"}), 400
@@ -355,6 +354,16 @@ def api_autofill_start() -> tuple[object, int]:
     if "error" in result:
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+@api_bp.post("/api/autofill")
+def api_autofill() -> tuple[object, int]:
+    return _run_autofill_start()
+
+
+@api_bp.post("/api/autofill/start")
+def api_autofill_start() -> tuple[object, int]:
+    return _run_autofill_start()
 
 
 @api_bp.get("/api/autofill/status")

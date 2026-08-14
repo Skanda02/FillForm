@@ -242,6 +242,61 @@ def test_autofill_start_service_error(client, monkeypatch):
     assert response.status_code == 500
 
 
+def test_autofill_route_success(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    calls = []
+
+    def fake_start_autofill(url, profile_id):
+        calls.append((url, profile_id))
+        return {"started": True, "url": url, "filled": ["name"], "missing": [], "total_fields": 1}
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post(
+        "/api/autofill",
+        json={"url": "https://example.com/form", "profile_id": "507f1f77bcf86cd799439011"},
+    )
+    assert response.status_code == 200
+    assert response.get_json()["started"] is True
+    assert calls == [("https://example.com/form", "507f1f77bcf86cd799439011")]
+
+
+def test_autofill_route_missing_params(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    called = False
+
+    def fake_start_autofill(url, profile_id):
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post("/api/autofill", json={"url": "https://example.com/form"})
+    assert response.status_code == 400
+    assert "required" in response.get_json()["error"]
+    assert called is False
+
+
+def test_autofill_route_no_data(client, monkeypatch):
+    from backend.routes import api as api_module
+
+    called = False
+
+    def fake_start_autofill(url, profile_id):
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(api_module, "start_autofill", fake_start_autofill)
+
+    response = client.post("/api/autofill", content_type="application/json")
+    assert response.status_code == 400
+    assert called is False
+
+
 def test_autofill_status(client, monkeypatch):
     from backend.routes import api as api_module
 
